@@ -155,22 +155,64 @@ modal('历史日历',`<div class="row">${btn('‹',()=>move(-1))}<b>${cal}</b>${
 }
 function download(data,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 async function restore(file){
-try{let x=JSON.parse(await file.text());if(Array.isArray(x.media))return await unpack(x.media);if(x.v!==1||!Array.isArray(x.works)||!Array.isArray(x.templates)||!x.days||!x.goals||!x.books||!Object.values(x.days).every(d=>Array.isArray(d.tasks))||!Object.values(x.books).every(b=>Array.isArray(b.other)))throw Error()
-let summary=['days','goals','books','works','templates'].map((k,i)=>{let ids=o=>Array.isArray(o[k])?o[k].map(w=>w.id):Object.keys(o[k]),old=new Set(ids(db)),arr=ids(x);return `<p>${['日程','月目标','账本','作品','模板'][i]} ${arr.length} 项 · 重合 ${arr.filter(a=>old.has(a)).length} 项 · 仅本机 ${[...old].filter(id=>!arr.includes(id)).length} 项</p>`}).join('')
+try{let x=JSON.parse(await file.text());if(Array.isArray(x.media))return await unpack(x.media);if(!goodBody(x)||x.v!==1||!Array.isArray(x.works)||!Array.isArray(x.templates)||!x.days||!x.goals||!x.books||!Object.values(x.days).every(d=>Array.isArray(d.tasks))||!Object.values(x.books).every(b=>Array.isArray(b.other)))throw Error()
+let summary=['days','goals','books','works','templates','weights','sizes'].map((k,i)=>{let ids=o=>Array.isArray(o[k])?o[k].map(w=>w.id):Object.keys(o[k]||{}),old=new Set(ids(db)),arr=ids(x);return `<p>${['日程','月目标','账本','作品','模板','体重','三围'][i]} ${arr.length} 项 · 重合 ${arr.filter(a=>old.has(a)).length} 项 · 仅本机 ${[...old].filter(id=>!arr.includes(id)).length} 项</p>`}).join('')
 modal('恢复预览',summary+'<strong>将用备份完整替换本机记录，建议先导出当前数据。</strong>'+btn('先备份本机',backup,'wide'),()=>{let old=db;try{db=x;db.notify=false;page=0;visible=false;render();localStorage.setItem(key,JSON.stringify(db));dlg.close();toast('恢复成功')}catch{db=old;render();alert('恢复失败，已保留原数据')}},'确认替换')
 }catch{alert('无法读取，请选择熊仔提醒的 JSON 备份')}}
 function backup(){download(db,'Bear2027-'+date())}
 async function notify(title){if(!db.notify||globalThis.Notification?.permission!='granted')return;try{let r=await navigator.serviceWorker?.getRegistration();if(r)await r.showNotification(title,{tag:'bear-'+now()});else new Notification(title)}catch{toast('通知不可用，请检查设备设置')}}
 async function enable(){if(!globalThis.Notification)return alert('此环境不支持通知，请尝试添加到手机主屏幕后打开。');db.notify=(await Notification.requestPermission())=='granted';update();if(db.notify)notify('测试提醒');else alert('未获授权，清单仍可使用')}
-function settings(){return card(row(0,'外观',()=>{db.theme=({自动:'浅色',浅色:'深色',深色:'自动'})[db.theme];update()},db.theme)+row(4,'历史日历',showCalendar)+row(7,'演出班次',()=>modal('演出班次',field('shift','上班',db.shift,'time')+field('end','次日预计下班',db.end,'time'),o=>{if(o.shift&&o.end){Object.assign(db,o);if(active())Object.assign(active(),o);reschedule()}}),db.shift+' – '+db.end)+row(0,db.notify?'关闭提醒':'开启提醒',()=>db.notify?(db.notify=false,update()):enable(),'网页需保持运行，锁屏或关闭后可能暂停。')+btn('发送测试通知',enable,'wide'))+card(row(4,'导出 JSON 备份',backup,'含私人账本，请妥善保存')+row(4,'单独导出媒体包',()=>pack().catch(()=>alert('附件过大，请保留原始文件')),'媒体与记录分开保存，均从下方恢复')+row(4,'恢复备份',()=>$('#restore').click(),'预览冲突后再替换')+'<input hidden id="restore" type="file" accept=".json" style="display:none"><small>记录保存在当前浏览器，清除网站数据前请备份。月目标支持本地附件，大视频建议保存链接。</small>')+'<h2>日常与创作模板</h2>'+card(db.templates.map(a=>row(a.ic,a.name,()=>template(a),a.paused?'已暂停':a.desc)).join('')+btn('＋ 新建提醒',()=>template(),'wide'))}
-const names=['今天','创作','收入','设置']
+function settings(){return card(row(0,'外观',()=>{db.theme=({自动:'浅色',浅色:'深色',深色:'自动'})[db.theme];update()},db.theme)+row(4,'历史日历',showCalendar)+row(7,'演出班次',()=>modal('演出班次',field('shift','上班',db.shift,'time')+field('end','次日预计下班',db.end,'time'),o=>{if(o.shift&&o.end){Object.assign(db,o);if(active())Object.assign(active(),o);reschedule()}}),db.shift+' – '+db.end)+row(0,db.notify?'关闭提醒':'开启提醒',()=>db.notify?(db.notify=false,update()):enable(),'网页需保持运行，锁屏或关闭后可能暂停。')+btn('发送测试通知',enable,'wide'))+card(row(4,'导出 JSON 备份',backup,'含账本与身体记录，请妥善保存')+row(4,'单独导出媒体包',()=>pack().catch(()=>alert('附件过大，请保留原始文件')),'媒体与记录分开保存，均从下方恢复')+row(4,'恢复备份',()=>$('#restore').click(),'预览冲突后再替换')+'<input hidden id="restore" type="file" accept=".json" style="display:none"><small>记录保存在当前浏览器，清除网站数据前请备份。月目标支持本地附件，大视频建议保存链接。</small>')+'<h2>日常与创作模板</h2>'+card(db.templates.map(a=>row(a.ic,a.name,()=>template(a),a.paused?'已暂停':a.desc)).join('')+btn('＋ 新建提醒',()=>template(),'wide'))}
+
+const sizes=['胸围','腰围','臀围'],dayNum=s=>Date.parse(s+'T00:00:00Z')/86400000,shortDay=n=>new Date(n*86400000).toISOString().slice(5,10).replace('-','/'),signed=n=>(n>0?'+':'')+Number(n.toFixed(2))
+let span=30,focusDay=''
+function validMeasure(v){return typeof v==='number'&&Number.isFinite(v)&&v>0}
+function goodBody(x){return ['weights','sizes'].every(k=>x[k]===undefined||(x[k]&&typeof x[k]==='object'&&!Array.isArray(x[k])&&Object.entries(x[k]).every(([dt,v])=>k==='weights'?/^\d{4}-\d{2}-\d{2}$/.test(dt)&&Number.isFinite(dayNum(dt))&&validMeasure(v):/^\d{4}-(0[1-9]|1[0-2])$/.test(dt)&&Array.isArray(v)&&v.length===3&&v.every(validMeasure))))}
+function measure(isSize=false,dt=isSize?date().slice(0,7):date()){
+let key=isSize?'sizes':'weights',end=isSize?date().slice(0,7):date(),val=db[key]?.[dt],fields=isSize?sizes:['体重'],unit=isSize?'cm':'kg'
+modal(isSize?'每月三围':'每日体重',field('when',isSize?'测量月份':'称重日期',dt,isSize?'month':'date')+fields.map((l,i)=>field('v'+i,l+' · '+unit,isSize?val?.[i]:val,'number')).join('')+`<small>${isSize?'每月一组，按胸围、腰围、臀围的顺序记录。':'每天一条，支持补记过去的日期。'}${val?' 保存会更新这条记录。':''}</small>`+(val?btn('删除这条记录',()=>{if(confirm('删除 '+dt+' 的记录？')){delete db[key][dt];focusDay='';update()}},'wide danger'):''),o=>{
+let values=fields.map((_,i)=>Number(o['v'+i]))
+if(!o.when||o.when>end||!values.every(validMeasure))return alert('请选择不晚于今天的时间，并填入大于 0 的测量值。')
+db[key]??={};db[key][o.when]=isSize?values:values[0]
+if(!isSize){focusDay=o.when;if(span&&dayNum(date())-dayNum(o.when)>=span)span=0}
+update();toast(val?'记录已更新':'记录已保存')
+},val?'更新记录':'保存记录')
+let el=dlg.querySelector('[name=when]');el.max=end;el.required=true
+el.onchange=()=>{if(el.value&&el.value<=end)measure(isSize,el.value)}
+dlg.querySelectorAll('input[type=number]').forEach(e=>{e.required=true;e.min='0.01';e.inputMode='decimal'})
+}
+function plot(records,until,start,selected){
+let vals=records.map(r=>r[1]),lo=vals.length?Math.min(...vals):0,hi=vals.length?Math.max(...vals):0,step=Math.max(.25,Math.ceil((hi-lo)*100/4)/100),mid=(lo+hi)/2
+const x=d=>42+274*(dayNum(d)-start)/(until-start),y=v=>91-((v-mid)/step)*34
+let grid=Array.from({length:5},(_,i)=>`<path d="M42 ${23+i*34}H316" stroke="var(--line)"/><text x="35" y="${27+i*34}" text-anchor="end">${vals.length?Number((mid+(2-i)*step).toFixed(2)):'–'}</text>`).join('')
+let labels=Array.from({length:4},(_,i)=>{let t=start+Math.round((until-start)*i/3);return `<text x="${42+(t-start)/(until-start)*274}" y="181" text-anchor="middle">${shortDay(t)}</text>`}).join('')
+let lines=records.slice(1).map(([d,v],i)=>`<path d="M${x(records[i][0])} ${y(vals[i])}L${x(d)} ${y(v)}" stroke="var(--accent)" stroke-width="2.6" ${dayNum(d)-dayNum(records[i][0])>1?'stroke-dasharray="5 4"':''}/>`).join('')
+let dots=records.map(([d,v])=>`<circle cx="${x(d)}" cy="${y(v)}" r="${d===selected?5:records.length>50?2:3.6}" stroke="var(--card)" stroke-width="1.3" fill="var(--accent)"/>`).join('')
+let pick=records.find(r=>r[0]===selected)
+return `<svg id="trend" role="img" aria-label="体重趋势，单位千克，${vals.length} 条记录" viewBox="0 0 342 192" style="width:100%;height:auto;max-height:300px;color:var(--mut);font-size:11px;fill:currentColor;cursor:pointer">${grid}${labels}${pick?`<path stroke="var(--accent)" opacity=".35" stroke-dasharray="3 3" d="M${x(selected)} 15V161"/>`:''}${lines}${dots}${!vals.length?'<rect x="64" y="68" width="230" height="46" rx="14" fill="var(--soft)"/><text x="179" y="96" font-size="14" text-anchor="middle" fill="var(--accent)">记录体重，查看变化趋势</text>':''}</svg>`
+}
+let pickWeight
+function bodyView(){
+let nowDay=date(),m=nowDay.slice(0,7),all=Object.entries(db.weights||{}).sort(([a],[b])=>a.localeCompare(b)),until=dayNum(nowDay),start=span?until-span+1:Math.min(until-6,dayNum(all[0]?.[0]||nowDay)),records=all.filter(([d])=>dayNum(d)>=start&&dayNum(d)<=until),picked=records.find(r=>r[0]===focusDay)||records.at(-1),months=Object.entries(db.sizes||{}).sort(([a],[b])=>b.localeCompare(a)),latest=months[0],prev=months[1],delta=records.length>=2?signed(records.at(-1)[1]-records[0][1]):null
+pickWeight=e=>{if(!records.length)return;let pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse()),dayAt=start+(pt.x-42)*(until-start)/274
+focusDay=records.reduce((best,r)=>Math.abs(dayNum(r[0])-dayAt)<Math.abs(dayNum(best[0])-dayAt)?r:best)[0];render()}
+return card(`<div class="row"><div><small>${picked?picked[0]+' · 体重':'体重 · 千克'}</small><div class="num">${picked?picked[1]:'—'} <small>kg</small></div></div>${btn(db.weights?.[nowDay]?'更新今日体重':'＋ 记录体重',()=>measure(),'primary')}</div>
+<div class="row" style="margin-top:16px">${[7,30,90,0].map(n=>btn(n?n+' 天':'全部',()=>{span=n;focusDay='';render()},n===span?'primary':'plain')).join('')}</div>
+${plot(records,until,start,picked?.[0])}
+<div class="row"><small>${records.length} 天有记录${delta!==null?' · 首尾变化 '+delta+' kg':records.length?' · 再记一天即可连线':''}</small>${picked?btn('编辑此日',()=>measure(false,picked[0]),'plain'):''}</div>${records.length>1?'<small>点击图上的日期查看体重，虚线表示中间有漏记。</small>':''}`)+card(`<div class="row"><div><h3>每月三围</h3><small>${latest?latest[0]+' · cm':'胸围、腰围、臀围 · cm'}</small></div>${btn(db.sizes?.[m]?'更新本月':'＋ 记录三围',()=>measure(true))}</div>
+<div class="row" style="margin:18px 0 8px">${sizes.map((l,i)=>`<div style="text-align:center;flex:1"><small>${l}</small><h2 style="margin:3px 0;font-size:23px">${latest?latest[1][i]:'—'}</h2>${prev?`<strong>${signed(latest[1][i]-prev[1][i])}</strong>`:''}</div>`).join('')}</div><small>${prev?'与 '+prev[0]+' 相比，单位 cm':'每月保留一组，可补填或修改。'}</small>`)+`<details><summary>体重历史 · ${all.length} 天</summary>${all.slice().reverse().map(([d,v])=>row(0,d,()=>measure(false,d),'',v+' kg ›')).join('')||'<p>暂无记录</p>'}</details><details><summary>三围历史 · ${months.length} 个月</summary>${months.map(([d,v])=>row(9,d,()=>measure(true,d),v.join(' / ')+' cm')).join('')||'<p>暂无记录</p>'}</details><small>记录仅保存在本机，随「设置」中的 JSON 备份一起导出。</small>`
+}
+
+paths.push('M2 12h5l3-8 4 16 3-8h5')
+const names=['今天','创作','收入','身体','设置']
 function go(i){dlg.close();visible=false;page=i;render();scrollTo(0,0)}
 function render(){
 if(!dlg.open)actions=[]
 document.body.classList.toggle('dark',db.theme=='深色'||db.theme=='自动'&&matchMedia('(prefers-color-scheme: dark)').matches)
-let dt=new Date(day()+'T12:00')
-$('main').innerHTML=`<header><div><small>${dt.getMonth()+1} 月 ${dt.getDate()} 日　星期${week[dt.getDay()]}　·　熊仔提醒</small><h1>${names[page]}</h1></div>${btn(icon(4),showCalendar)}</header>`+[today,creative,income,settings][page]()
-$('nav').innerHTML=names.map((s,i)=>btn(icon(i)+s,()=>go(i),i==page?'on':'')).join('')
+let dt=new Date((page===3?date():day())+'T12:00')
+$('main').innerHTML=`<header><div><small>${dt.getMonth()+1} 月 ${dt.getDate()} 日　星期${week[dt.getDay()]}　·　熊仔提醒</small><h1>${names[page]}</h1></div>${btn(icon(4),showCalendar)}</header>`+[today,creative,income,bodyView,settings][page]()
+$('nav').innerHTML=names.map((s,i)=>btn(icon([0,1,2,10,3][i])+s,()=>go(i),i==page?'on':'')).join('')
+if($('#trend'))$('#trend').onclick=pickWeight
 if($('#restore'))$('#restore').onchange=e=>restore(e.target.files[0])
 if($('[name=mon]'))$('[name=mon]').onchange=e=>{if(e.target.value){month=e.target.value;render()}}
 }
