@@ -23,6 +23,7 @@ if(a.paused||!a.days.includes(w)||a.id=='prep'&&d.rest||a.id=='off'&&!d.off)cont
 for(let j=1;j<=a.count;j++){
 let id=a.id+j,at=a.id=='prep'?start-a.offset*min:a.id=='off'?d.off+a.offset*min:base+a.offset*j*min
 if(a.id=='water'&&!d.rest&&at>=start)continue
+if(a.id=='prep'&&at<base)at=base
 list.push({...a,id,kind:a.id,at,free:!d.rest&&at>start-45*min&&!['prep','meal','off'].includes(a.id)})
 }}
 let pending=db.works.flatMap(w=>platforms.slice(0,2).filter((p,i)=>!w['p'+i]&&(w.p0||w.p1)).map(p=>p+' · '+w.title))
@@ -31,18 +32,19 @@ let m=d.date.slice(0,7),last=date(new Date(base+86400000)).slice(0,7)!=m
 for(let k of new Set([...(last?[m]:[]),...Object.keys(db.books).filter(k=>db.books[k].due==d.date)])){
 if(!db.books[k]?.checked&&(!db.books[k]?.due||db.books[k].due==d.date))list.push({id:'pay'+k,kind:'pay',name:'核对工资和提成',desc:k+' · 月末复盘'+(+k.slice(-2)%3==0?'、季度创作总结':'')+(k.endsWith('12')?'、年度总结':''),at:base,ic:2})}
 for(let a of d.tasks||[])if(a.state){list=list.filter(b=>b.id!=a.id);list.push(a)}
-else{let b=list.find(b=>b.id==a.id);if(b)Object.assign(b,{note:a.note,checks:a.checks,sent:b.at==a.at&&a.sent})}
+else{let b=list.find(b=>b.id==a.id);if(b)Object.assign(b,{note:a.note,checks:a.checks,sent:b.at==a.at&&a.sent,until:a.at==b.at?a.until:null})}
 d.tasks=list.sort((a,b)=>a.at-b.at)
 }
 function wake(time=hm(now()),rest=false,dt=date()){
 if(!time||!dt||+new Date(dt+'T'+time)>now())return alert('请选择已过去的起床时间')
+if(!active()&&db.days[dt]?.closed&&!confirm('当天已有记录，继续这一天并保留已完成项？'))return
 let d=active()||db.days[dt]||{date:dt,shift:db.shift,end:db.end}
-db.current=d.date;db.days[d.date]=d;Object.assign(d,{time,rest,closed:false});schedule(d);update()
+db.current=d.date;db.days[d.date]=d;if(d.closed)delete d.off;Object.assign(d,{time,rest,closed:false});schedule(d);update()
 if(day().startsWith('2027')&&!goal(idx()).started)editGoal(idx())
 }
 function wakeForm(){let d=active();modal('安排今天',(!d?field('dt','起床日期',date(),'date'):'')+field('time','起床时间',d?.time||hm(now()),'time')+check('rest','休息日，取消班次',d?.rest),o=>wake(o.time,!!o.rest,o.dt))}
 const quiet=d=>!d.rest&&!d.off&&now()>=d.start
-function mark(a,state){a.state=state;a.done=state?now():null;delete a.until;update()}
+function mark(a,state){if(state&&a.state)return;a.state=state;a.done=state?now():null;delete a.until;update()}
 function controls(a,d){return `<div class="wrap">${btn('✓ 完成',()=>mark(a,'完成'),'primary')}${btn('稍后 15 分钟',()=>{if(!d.rest&&!d.off&&now()+15*min>=d.start)return alert('即将进入工作静默时段');a.until=now()+15*min;a.sent=false;update()})}${btn('今天跳过',()=>mark(a,'跳过'),'plain')}</div>`}
 function task(a,d){
 let items={meal:['少油','少盐','多蔬菜'],prep:['水','耳返','歌单'],off:['今晚不吃夜宵']}[a.kind]||[]
@@ -80,7 +82,7 @@ modal(m+' · '+(g.status||'进行中'),btn('‹ 全年路线图',road,'plain')+f
 const metrics=['收藏','有效评论','新增关注','合作询问','制作分钟']
 function stats(m){let works=db.works.filter(w=>w.date.slice(0,7)<=m&&w.date.slice(0,7)>m.slice(0,5)+pad(+m.slice(-2)-3))
 return '<h2>季度统计 · '+works.length+' 条原创</h2>'+platforms.map((p,j)=>`<p>${p}<br><small>${metrics.map((k,z)=>k+' '+works.reduce((v,w)=>v+Number(w['n'+j+z]||0),0)).join(' · ')}</small></p>`).join('')}
-function long(p){let t={id:uid(),name:p+' 长视频',desc:'整理完整故事或教程，手动发布。',offset:180,days:String(new Date(day()+'T12:00').getDay()),ic:1,len:0,count:1};db.templates.push(t);reschedule();template(t)}
+function long(p){let t={id:uid(),name:p+' 长视频',desc:'整理完整故事或教程，手动发布。',offset:180,days:String(new Date(day()+'T12:00').getDay()),ic:1,len:0,count:1};template({...t,id:''})}
 function creative(){return btn('＋ B 站周任务',()=>long('B 站'))+' '+btn('＋ YouTube 周任务',()=>long('YouTube'))+ card(`<div class="row"><h3>原创作品 · ${db.works.length}</h3>${btn('＋ 新选题',()=>work(),'primary')}</div><p><small>同一作品跨平台发布，只算一次原创。</small></p>`+db.works.map(w=>row(1,w.title,()=>work(w),w.stage+' · '+(platforms.filter((_,i)=>w['p'+i]).join('、')||'待发布'))).join(''))+'<h2>灵感库</h2>'+card(['驻唱前的准备','同一句歌练习前后','男团练习生时期学会的舞蹈细节'].map(s=>row(7,s,()=>work({title:s}))).join(''))+'<h2>本周安排</h2>'+card(db.templates.filter(a=>a.ic==1&&!a.paused).map(a=>row(1,a.name,()=>template(a),a.desc,'周'+[...a.days].map(n=>week[n]).join('、'))).join(''))}
 function work(w={}){
 modal('作品记录',field('title','选题',w.title)+field('date','创作日期',w.date||date(),'date')+field('material','素材位置、链接与文案',w.material,'area')+field('stage','剪辑进度',w.stage||'筹备中')+'<p>手动发布后勾选对应平台</p>'+platforms.map((p,i)=>`<details><summary>${p} · ${w['p'+i]?'已发布':'待发布'}</summary>`+check('p'+i,'已发布',w['p'+i])+field('link'+i,'发布链接',w['link'+i])+metrics.map((k,j)=>field('n'+i+j,k,w['n'+i+j],'number')).join('')+'</details>').join(''),o=>{if(!o.title.trim()||!o.date)return alert('请填写选题与日期');if(!w.id){w.id=uid();db.works.unshift(w)}platforms.forEach((_,i)=>delete w['p'+i]);Object.assign(w,o);reschedule()})
@@ -101,10 +103,10 @@ function template(a={name:'',desc:'',days:'0123456',len:0,offset:30,count:1,ic:0
 modal('提醒模板',field('name','任务名',a.name)+field('desc','提醒内容',a.desc,'area')+field('offset',a.id=='prep'?'上班前分钟':a.id=='off'?'下班后分钟':'起床后分钟（重复时为间隔）',a.offset,'number')+field('len','计时分钟',a.len,'number')+(!['off','prep'].includes(a.id)?field('count','每日次数（1–12）',a.count,'number'):'')+'<div class="wrap">'+[...week].map((s,i)=>check('d'+i,s,a.days.includes(i))).join('')+'</div>'+check('paused','暂停提醒',a.paused)+(a.id?btn('删除模板',()=>{if(confirm('删除此模板？已完成记录会保留。')){db.templates=db.templates.filter(t=>t!==a);reschedule()}},'danger'):''),o=>{if(!o.name.trim())return alert('请输入任务名');if(!a.id){a.id=uid();db.templates.push(a)}Object.assign(a,{name:o.name,desc:o.desc,len:+o.len,offset:+o.offset,count:Math.max(1,Math.min(12,Math.floor(+o.count||1))),days:[...'0123456'].filter(i=>o['d'+i]).join(''),paused:!!o.paused});reschedule()})
 }
 function reschedule(){if(active())schedule(active());update()}
-function history(){
+function showCalendar(){
 let [y,m]=cal.split('-').map(Number)
-function move(n){cal=date(new Date(y,m-1+n,1)).slice(0,7);history()}
-modal('历史日历',`<div class="row">${btn('‹',()=>move(-1))}<b>${cal}</b>${btn('›',()=>move(1))}</div><p class="calendar">${[...week].map(s=>`<small>${s}</small>`).join('')}${'<span></span>'.repeat(new Date(y,m-1,1).getDay())}${Array.from({length:new Date(y,m,0).getDate()},(_,i)=>{let s=cal+'-'+pad(i+1),d=db.days[s];return btn(i+1,()=>d?modal(s,btn('返回日历',history)+`<p>${d.time} 起床 ${d.off?' · '+hm(d.off)+' 下班':''}</p>`+d.tasks.map(a=>`<p>${esc(a.name)} · ${esc(a.state||'未完成')}<br><small>${esc(a.note)}</small></p>`).join('')):toast('当天没有记录'),d?'primary':'plain')}).join('')}</p><small>紫色日期有记录</small>`)
+function move(n){cal=date(new Date(y,m-1+n,1)).slice(0,7);showCalendar()}
+modal('历史日历',`<div class="row">${btn('‹',()=>move(-1))}<b>${cal}</b>${btn('›',()=>move(1))}</div><p class="calendar">${[...week].map(s=>`<small>${s}</small>`).join('')}${'<span></span>'.repeat(new Date(y,m-1,1).getDay())}${Array.from({length:new Date(y,m,0).getDate()},(_,i)=>{let s=cal+'-'+pad(i+1),d=db.days[s];return btn(i+1,()=>d?modal(s,btn('返回日历',showCalendar)+`<p>${d.time} 起床 ${d.off?' · '+hm(d.off)+' 下班':''}</p>`+d.tasks.map(a=>`<p>${esc(a.name)} · ${esc(a.state||'未完成')}<br><small>${esc(a.note)}</small></p>`).join('')):toast('当天没有记录'),d?'primary':'plain')}).join('')}</p><small>紫色日期有记录</small>`)
 }
 function download(data,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 async function restore(file){
@@ -115,14 +117,14 @@ modal('恢复预览',summary+'<strong>将用备份完整替换本机记录，建
 function backup(){download(db,'Bear2027-'+date())}
 async function notify(title){if(!db.notify||globalThis.Notification?.permission!='granted')return;try{let r=await navigator.serviceWorker?.getRegistration();if(r)await r.showNotification(title,{tag:'bear-'+now()});else new Notification(title)}catch{toast('通知不可用，请检查设备设置')}}
 async function enable(){if(!globalThis.Notification)return alert('此环境不支持通知，请尝试添加到手机主屏幕后打开。');db.notify=(await Notification.requestPermission())=='granted';update();if(db.notify)notify('测试提醒');else alert('未获授权，清单仍可使用')}
-function settings(){return card(row(0,'外观',()=>{db.theme=({自动:'浅色',浅色:'深色',深色:'自动'})[db.theme];update()},db.theme)+row(4,'历史日历',history)+row(7,'演出班次',()=>modal('演出班次',field('shift','上班',db.shift,'time')+field('end','次日预计下班',db.end,'time'),o=>{if(o.shift&&o.end){Object.assign(db,o);if(active())Object.assign(active(),o);reschedule()}}),db.shift+' – '+db.end)+row(0,db.notify?'关闭提醒':'开启提醒',()=>db.notify?(db.notify=false,update()):enable(),'网页需保持运行，锁屏或关闭后可能暂停。')+btn('发送测试通知',enable,'wide'))+card(row(4,'导出 JSON 备份',backup,'含私人账本，请妥善保存')+row(4,'单独导出媒体包',()=>pack().catch(()=>alert('附件过大，请保留原始文件')),'媒体与记录分开保存，均从下方恢复')+row(4,'恢复备份',()=>$('#restore').click(),'预览冲突后再替换')+'<input hidden id="restore" type="file" accept=".json" style="display:none"><small>记录保存在当前浏览器，清除网站数据前请备份。月目标支持本地附件，大视频建议保存链接。</small>')+'<h2>日常与创作模板</h2>'+card(db.templates.map(a=>row(a.ic,a.name,()=>template(a),a.paused?'已暂停':a.desc)).join('')+btn('＋ 新建提醒',()=>template(),'wide'))}
+function settings(){return card(row(0,'外观',()=>{db.theme=({自动:'浅色',浅色:'深色',深色:'自动'})[db.theme];update()},db.theme)+row(4,'历史日历',showCalendar)+row(7,'演出班次',()=>modal('演出班次',field('shift','上班',db.shift,'time')+field('end','次日预计下班',db.end,'time'),o=>{if(o.shift&&o.end){Object.assign(db,o);if(active())Object.assign(active(),o);reschedule()}}),db.shift+' – '+db.end)+row(0,db.notify?'关闭提醒':'开启提醒',()=>db.notify?(db.notify=false,update()):enable(),'网页需保持运行，锁屏或关闭后可能暂停。')+btn('发送测试通知',enable,'wide'))+card(row(4,'导出 JSON 备份',backup,'含私人账本，请妥善保存')+row(4,'单独导出媒体包',()=>pack().catch(()=>alert('附件过大，请保留原始文件')),'媒体与记录分开保存，均从下方恢复')+row(4,'恢复备份',()=>$('#restore').click(),'预览冲突后再替换')+'<input hidden id="restore" type="file" accept=".json" style="display:none"><small>记录保存在当前浏览器，清除网站数据前请备份。月目标支持本地附件，大视频建议保存链接。</small>')+'<h2>日常与创作模板</h2>'+card(db.templates.map(a=>row(a.ic,a.name,()=>template(a),a.paused?'已暂停':a.desc)).join('')+btn('＋ 新建提醒',()=>template(),'wide'))}
 const names=['今天','创作','收入','设置']
 function go(i){dlg.close();visible=false;page=i;render();scrollTo(0,0)}
 function render(){
 if(!dlg.open)actions=[]
 document.body.classList.toggle('dark',db.theme=='深色'||db.theme=='自动'&&matchMedia('(prefers-color-scheme: dark)').matches)
 let dt=new Date(day()+'T12:00')
-$('main').innerHTML=`<header><div><small>${dt.getMonth()+1} 月 ${dt.getDate()} 日　星期${week[dt.getDay()]}　·　熊仔提醒</small><h1>${names[page]}</h1></div>${btn(icon(4),history)}</header>`+[today,creative,income,settings][page]()
+$('main').innerHTML=`<header><div><small>${dt.getMonth()+1} 月 ${dt.getDate()} 日　星期${week[dt.getDay()]}　·　熊仔提醒</small><h1>${names[page]}</h1></div>${btn(icon(4),showCalendar)}</header>`+[today,creative,income,settings][page]()
 $('nav').innerHTML=names.map((s,i)=>btn(icon(i)+s,()=>go(i),i==page?'on':'')).join('')
 if($('#restore'))$('#restore').onchange=e=>restore(e.target.files[0])
 if($('[name=mon]'))$('[name=mon]').onchange=e=>{if(e.target.value){month=e.target.value;render()}}
