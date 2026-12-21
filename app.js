@@ -1,0 +1,140 @@
+'use strict';
+const plan=[["选一段常唱的副歌、8 个八拍的舞蹈和 4 句英语，用固定机位分别录一次。","保存 3 段原始素材，写下最想改善的一处"],["每周选一句容易唱紧的歌词，回听并记录感受。月底用原调或注明新调重录副歌。","一组同句对比录音和一句总结"],["各做一条驻唱日常、K-pop 舞蹈和演唱片段，分别发到小红书与 Instagram。","3 条原创作品，记录哪类最愿意继续拍及原因"],["从 3 月选一类做成固定栏目，例如《驻唱前的十分钟》。","发布 2 期，保存可复用的拍摄清单"],["选一段英文歌，先读歌词，再唱，标出容易读混的音。","一条包含朗读与演唱的短片，附 3 个发音笔记"],["用 1 月相同片段和机位复录，比较音准、节奏、动作和咬字。","3 组前后对比，选出下半年优先改的一项"],["把一段熟悉的舞蹈和演唱合起来，先分段练，再完整录制。","一条 45–60 秒连续唱跳视频"],["用现有素材剪一条从练习到成片的幕后视频。时间允许再选 B 站或 YouTube 试发。","一条 3–5 分钟样片，记录制作耗时和是否值得继续"],["各选一条演唱、舞蹈和唱跳作品，整理个人介绍与合作方式。","一份可预览的作品集，公开版隐藏私人账目"],["选定年末代表曲，安排镜头、编舞和排练。","一版完整彩排，列出正式拍摄前要改的 3 处"],["完成正式录制，按两个主平台分别调整封面和文案。","一条完整代表作和两个独立发布记录"],["再录 1 月的三段素材，回看全年作品与收入。","保存年初、年中、年末对比，精选 3 条作品，写下 2028 年首要目标"]];
+
+const $=s=>document.querySelector(s),dlg=$('dialog'),pad=n=>String(n).padStart(2,'0'),date=(d=new Date)=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-'),hm=t=>new Date(t).toTimeString().slice(0,5),now=()=>Date.now(),min=60000,uid=()=>crypto.randomUUID(),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const paths=['M12 3V1 M12 23v-2 M3 12H1 M23 12h-2 M5 5 4 4 M20 20l-1-1 M5 19l-1 1 M20 4l-1 1 M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0','M3 5 Q3 3 5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19Z M10 8l6 4-6 4Z','M21 7H5a2 2 0 0 1 0-4h13v4 M3 5v13q0 2 2 2h16V7 M21 11h-6v5h6','M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M12 3V1 M12 23v-2 M3 12H1 M23 12h-2','M3 5h18v16H3Z M3 10h18 M8 3v4 M16 3v4 M8 15h2','M4 12l5 5L20 6','M12 2Q-3 21 12 22Q27 21 12 2Z','M4 10v4 M8 5v14 M12 2v20 M16 7v10 M20 10v4','M3 4h18v14H9l-5 4V4 M8 9h8 M8 13h4','M2 9v6 M5 6v12 M19 6v12 M22 9v6 M5 12h14']
+const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[n]||paths[0]}"/></svg>`
+const art=`<svg viewBox="0 0 420 210" preserveAspectRatio="none"><defs><linearGradient id="sky" x2=".85" y2="1"><stop stop-color="#23214c"/><stop offset=".5" stop-color="#5654a5"/><stop offset=".85" stop-color="#e68d9c"/><stop offset="1" stop-color="#ffce96"/></linearGradient><linearGradient id="shade"><stop stop-color="#191940" stop-opacity=".94"/><stop offset=".76" stop-color="#25265e" stop-opacity="0"/></linearGradient></defs><rect width="420" height="210" fill="url(#sky)"/>${Array.from({length:44},(_,i)=>`<circle cx="${i*79%419}" cy="${i*i%90}" r="${i%4*.32}" fill="white" opacity=".6"/>`).join('')}<circle cx="342" cy="104" r="43" fill="#ffceb2" opacity=".22"/><circle cx="342" cy="104" r="34" fill="#ffe1b5"/><path fill="#966999" d="M0 135L236 113 262 92 328 136 384 105 420 126V210H0Z"/><path fill="#584e90" d="M0 140L185 95 228 132 253 119 326 155 420 93V210H0Z"/><path fill="#343364" d="M0 139L176 118 300 170 361 142 420 133V210H0Z"/><path fill="#1d2049" d="M0 145Q200 112 301 179L420 151V210H0Z"/><rect width="420" height="210" fill="url(#shade)"/></svg>`
+const key='bear2027.1',week='日一二三四五六',platforms=['小红书','Instagram','B 站','YouTube','抖音'],titles=['记录唱跳起点','让副歌更松弛','试拍三种题材','推出固定栏目','唱一段英文歌','半年对比','连续唱跳挑战','制作幕后短片','整理个人作品集','代表曲彩排','发布年度代表作','回看这一年']
+let db=JSON.parse(localStorage.getItem(key)||'null')||{v:1,days:{},goals:{},books:{},works:[],theme:'自动',shift:'21:30',end:'01:40',templates:[
+['meal','第一餐',0,'先喝点水，想好第一餐吃什么。',0,6],['body','体态放松',20,'收腹挺胸，放松肩膀，腹式呼吸。',5,9],['en','英语发音',60,'今天读准一组音，试试 ship 和 sheep。',10,8],['sing','声乐练习',100,'选一句难唱的，录一遍，回听一遍。',15,7],['gym','健身计划',150,'打开今天的健身计划。',0,9,'023456'],['water','喝水提醒',120,'喝口水，抬起手机，换左手拿。',0,6,'0123456',3],['prep','上班准备',45,'准备出门，看看今晚的歌单。',0,7],['off','演出复盘',0,'今天哪一首唱得最舒服？',0,7],
+...['选一段喜欢的 K-pop 编舞，拍全身和细节两遍。','把最有表现力的动作放到开头，剪 20–40 秒竖屏，导出无水印母版。','小红书写练习心得，Instagram Reels 配一句简短英文。','回听一段录音，记录下周重点、健身次数和体态感受，检查月目标与各平台数据。'].map((s,i)=>['create'+i,['拍摄','剪辑','双平台发布','每周复盘'][i],180,s,0,1,'2450'[i]])].map(([id,name,offset,desc,len,ic,days='0123456',count=1])=>({id,name,offset,desc,len,ic,days,count}))}
+let page=0,visible=false,month=date().slice(0,7),cal=month,actions=[],submit,alarm,toastTimer
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(db))}catch{alert('设备空间不足，请先导出备份。')}},toast=s=>{$('#toast').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2400)},btn=(s,f,c='')=>`<button type="button" class="${c}" data-a="${actions.push(f)-1}">${s}</button>`,row=(ic,s,f,sub='',tail='›')=>btn(`<span class="tile">${icon(ic)}</span><b>${esc(s)}${sub?`<br><small>${esc(sub)}</small>`:''}</b><i>${esc(tail)}</i>`,f,'item'),card=s=>`<section>${s}</section>`,field=(n,l,v='',t='text')=>`<label>${l}${t=='area'?`<textarea rows="3" name="${n}">${esc(v)}</textarea>`:`<input name="${n}" type="${t}" value="${esc(v)}" ${t=='number'?'min="0" step="0.01"':''}>`}</label>`,check=(n,l,v)=>`<label><input type="checkbox" name="${n}" ${v?'checked':''}> ${esc(l)}</label>`
+document.onclick=e=>{let b=e.target.closest('[data-a]');if(b)actions[b.dataset.a]()}
+function modal(title,html,fn,label='保存'){submit=fn;dlg.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${btn('关闭',()=>dlg.close(),'plain')}</div><form>${html}${fn?`<button class="primary wide">${label}</button>`:''}</form>`;dlg.showModal();dlg.scrollTop=0;dlg.querySelector('form').onsubmit=e=>{e.preventDefault();fn?.(Object.fromEntries(new FormData(e.target)))}}
+function update(){save();dlg.close();render()}
+const active=()=>db.days[db.current],day=()=>db.current||date(),idx=()=>day()<'2027'?0:day()>'2027-12-31'?11:+day().slice(5,7)-1,goal=i=>db.goals[i]??={},progress=()=>Object.values(db.goals).filter(g=>g.status=='已完成').length
+function schedule(d){
+let base=+new Date(d.date+'T'+d.time),start=+new Date(d.date+'T'+d.shift),w=new Date(base).getDay(),list=[]
+d.start=start
+for(let a of db.templates){
+if(a.paused||!a.days.includes(w)||a.id=='prep'&&d.rest||a.id=='off'&&!d.off)continue
+for(let j=1;j<=a.count;j++){
+let id=a.id+j,at=a.id=='prep'?start-a.offset*min:a.id=='off'?d.off+a.offset*min:base+a.offset*j*min
+if(a.id=='water'&&!d.rest&&at>=start)continue
+list.push({...a,id,kind:a.id,at,free:!d.rest&&at>start-45*min&&!['prep','meal','off'].includes(a.id)})
+}}
+let pending=db.works.flatMap(w=>platforms.slice(0,2).filter((p,i)=>!w['p'+i]&&(w.p0||w.p1)).map(p=>p+' · '+w.title))
+if(pending.length){let a=list.find(a=>a.kind=='create2');if(a)a.desc+=' 待发：'+pending.join('、')}
+let m=d.date.slice(0,7),last=date(new Date(base+86400000)).slice(0,7)!=m
+for(let k of new Set([...(last?[m]:[]),...Object.keys(db.books).filter(k=>db.books[k].due==d.date)])){
+if(!db.books[k]?.checked&&(!db.books[k]?.due||db.books[k].due==d.date))list.push({id:'pay'+k,kind:'pay',name:'核对工资和提成',desc:k+' · 月末复盘'+(+k.slice(-2)%3==0?'、季度创作总结':'')+(k.endsWith('12')?'、年度总结':''),at:base,ic:2})}
+for(let a of d.tasks||[])if(a.state){list=list.filter(b=>b.id!=a.id);list.push(a)}
+else{let b=list.find(b=>b.id==a.id);if(b)Object.assign(b,{note:a.note,checks:a.checks,sent:b.at==a.at&&a.sent})}
+d.tasks=list.sort((a,b)=>a.at-b.at)
+}
+function wake(time=hm(now()),rest=false,dt=date()){
+if(!time||!dt||+new Date(dt+'T'+time)>now())return alert('请选择已过去的起床时间')
+let d=active()||db.days[dt]||{date:dt,shift:db.shift,end:db.end}
+db.current=d.date;db.days[d.date]=d;Object.assign(d,{time,rest,closed:false});schedule(d);update()
+if(day().startsWith('2027')&&!goal(idx()).started)editGoal(idx())
+}
+function wakeForm(){let d=active();modal('安排今天',(!d?field('dt','起床日期',date(),'date'):'')+field('time','起床时间',d?.time||hm(now()),'time')+check('rest','休息日，取消班次',d?.rest),o=>wake(o.time,!!o.rest,o.dt))}
+const quiet=d=>!d.rest&&!d.off&&now()>=d.start
+function mark(a,state){a.state=state;a.done=state?now():null;delete a.until;update()}
+function controls(a,d){return `<div class="wrap">${btn('✓ 完成',()=>mark(a,'完成'),'primary')}${btn('稍后 15 分钟',()=>{if(!d.rest&&!d.off&&now()+15*min>=d.start)return alert('即将进入工作静默时段');a.until=now()+15*min;a.sent=false;update()})}${btn('今天跳过',()=>mark(a,'跳过'),'plain')}</div>`}
+function task(a,d){
+let items={meal:['少油','少盐','多蔬菜'],prep:['水','耳返','歌单'],off:['今晚不吃夜宵']}[a.kind]||[]
+modal(a.name,`<p>${esc(a.desc)}</p>`+items.map((s,i)=>check('c'+i,s,a.checks?.[i])).join('')+(a.len?btn(`开始 ${a.len} 分钟计时`,()=>{alarm=now()+a.len*min;tickTimer()})+'<span id="timer"></span>'+btn('结束计时',()=>{alarm=0;$('#timer').textContent=' 已结束 '},'plain'):'')+field('note',({gym:'训练动作',sing:'哪一句容易挤嗓？',en:'下次复习的词'}[a.kind]||'记录'),a.note,'area')+(a.kind=='pay'?btn('打开当月账本',()=>{month=a.id.slice(3);go(2)}):a.ic==1?btn('查看创作',()=>go(1)):'')+(a.state?btn('撤销'+a.state,()=>mark(a,'')):''),o=>{a.note=o.note;a.checks=items.map((_,i)=>!!o['c'+i]);update()},'保存记录')
+}
+function tickTimer(){let s=Math.ceil((alarm-now())/1000);if(alarm&&s<=0){alarm=0;alert('练习计时结束')}if($('#timer')&&alarm)$('#timer').textContent=` ${Math.floor(s/60)}:${pad(s%60)} `}
+function next(i){let g=goal(i);return g.next||(!i?['选一首熟悉的歌，录下 30 秒副歌','录 8 个八拍','录 4 句英语','写下最想改善的一处'][g.step||0]:plan[i][0])}
+
+
+function today(){
+let d=active(),i=idx(),g=goal(i),preview=!day().startsWith('2027')
+let html=btn(`${art}<div class="row"><b>2027 成长路线图　›</b><small>${progress()} / 12 个月</small></div><h2>${i+1} 月 · ${esc(g.title||titles[i])}</h2><p>${preview?'预览':g.status||'下一步'} · ${esc(next(i))}</p><div class="bars">${plan.map((_,j)=>`<i class="${goal(j).status=='已完成'?'yes':''}"></i>`).join('')}</div>`,road,'hero')
+if(!d)return html+card(`<div class="row"><h3>${db.days[day()]?.closed?'今天已收工':'从起床开始安排'}</h3>${btn('补填时间',wakeForm,'plain')}</div><p><small>按实际起床时间排练习，跨过零点也算同一天。</small></p>`+btn('我起床了',()=>wake(),'primary wide'))+'<h2>日常节奏</h2>'+card(db.templates.filter(a=>!a.paused&&a.days.includes(new Date().getDay())&&!['off','prep'].includes(a.id)).sort((a,b)=>a.offset-b.offset).map(a=>row(a.ic,a.name,()=>template(a),'',a.offset?'+'+a.offset+' 分钟':'起床时')).join(''))
+let tasks=d.tasks,open=tasks.filter(a=>!a.state&&!a.free).sort((a,b)=>(a.until||a.at)-(b.until||b.at)),a=open[0]
+html+=`<div class="row">${btn(d.time+' 起床 · 调整',wakeForm,'plain')}<small>${d.rest?'休息日':d.off?'已下班':d.shift+' – 次日 '+d.end}</small></div>`
+if(quiet(d))html+=card('<h3>演出中 · 普通提醒已暂停</h3>')
+else if(a){open.shift();html+=card(`<strong>${(a.until||a.at)>now()?'接下来':'现在'} · ${hm(a.until||a.at)}</strong>`+row(a.ic,a.name,()=>task(a,d),a.desc)+controls(a,d))}
+else html+=card('已排日程全部处理完了。')
+for(let [s,arr] of [['接下来',open],['有空再做',tasks.filter(a=>a.free&&!a.state)],['今日记录',tasks.filter(a=>a.state)]])if(arr.length)html+=`<h2>${s} · ${arr.length}</h2>`+card(arr.map(a=>row(a.state=='完成'?5:a.ic,a.name,()=>task(a,d),a.note,a.state||hm(a.until||a.at))).join(''))
+return html+(!d.rest&&!d.off?btn('下班了',()=>{d.off=now();schedule(d);update();let a=d.tasks.find(a=>a.kind=='off');if(a)task(a,d)},'wide'):'')+btn('准备睡了 · 结束本轮',()=>{if(confirm('结束本轮日程并停止剩余提醒？')){d.closed=true;delete db.current;alarm=0;update()}},'wide')
+}
+function road(){modal('2027 成长路线图',`<p>把驻唱经验变成看得见的唱跳作品。</p><strong>已完成 ${progress()} / 12 个月</strong>`+['留下起点，找到节奏','做出持续更新的系列','打磨舞台，试验长视频','整理代表作，确定明年方向'].map((s,q)=>`<h2>Q${q+1} · ${s}</h2>`+plan.slice(q*3,q*3+3).map((_,k)=>{let i=q*3+k,g=goal(i);return row(g.status=='已完成'?5:7,(i+1)+' 月 · '+(g.title||titles[i]),()=>editGoal(i),g.status||'待完成')}).join('')).join(''))}
+function mediaDB(){return new Promise((ok,no)=>{let r=indexedDB.open('bear2027-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=no})}
+async function mediaOp(method,...args){let dbm=await mediaDB();return new Promise((ok,no)=>{let tx=dbm.transaction('files','readwrite'),r=tx.objectStore('files')[method](...args);tx.oncomplete=()=>{dbm.close();ok(r.result)};tx.onabort=no})}
+async function attach(i,files){try{for(let f of files){let id=uid();await mediaOp('put',f,id);(goal(i).files??=[]).push({id,name:f.name});save()}editGoal(i);render()}catch{alert('无法保存附件，请检查空间')}}
+async function openFile(f){let b=await mediaOp('get',f.id);if(!b)return alert('请恢复对应的媒体包');let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function pack(){let out=[];for(let f of Object.values(db.goals).flatMap(g=>g.files||[])){let b=await mediaOp('get',f.id);if(!b)return alert('本机缺少附件：'+f.name);let data=await new Promise((ok,no)=>{let r=new FileReader;r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});out.push({...f,data})}if(out.length)download({media:out},'Bear-media-'+date());else alert('还没有附件')}
+async function unpack(arr){if(!confirm('恢复 '+arr.length+' 个附件，同编号附件会替换。请同时恢复对应的记录备份。'))return;for(let f of arr){if(!/^data:(image|audio|video)\//.test(f.data))throw Error();await mediaOp('put',await (await fetch(f.data)).blob(),f.id)}alert('附件已恢复')}
+function editGoal(i){
+let g=goal(i),m='2027-'+pad(i+1),days=Object.values(db.days).filter(d=>d.date.startsWith(m)),logs=days.flatMap(d=>d.tasks.filter(a=>a.state=='完成'||a.note).map(a=>d.date.slice(5)+' '+a.name+' '+(a.note||'')))
+function persist(o){Object.assign(g,{title:o.title,action:o.action,next:o.next,review:o.review,url:o.url,started:true,refs:db.works.filter(w=>o[w.id]).map(w=>w.id),quarter:o.quarter});save()}
+function collect(){persist(Object.fromEntries(new FormData(dlg.querySelector('form'))))}
+modal(m+' · '+(g.status||'进行中'),btn('‹ 全年路线图',road,'plain')+field('title','本月成果',g.title||titles[i])+field('action','行动',g.action||plan[i][0],'area')+`<p><strong>完成凭证</strong>　${plan[i][1]}</p>`+field('next','下一步',next(i),'area')+(!i&&(g.step||0)<3?btn('保存这一步，继续下一项',()=>{collect();g.step=(g.step||0)+1;g.next='';save();render();editGoal(i)}):'')+field('url','作品链接或本地文件位置',g.url)+btn('＋ 添加本机音频、视频或照片',()=>{collect();let el=document.createElement('input');el.type='file';el.multiple=true;el.accept='audio/*,video/*,image/*';el.onchange=()=>attach(i,el.files);el.click()})+(g.files||[]).map(f=>btn(esc(f.name),()=>openFile(f),'wide')).join('')+`<details><summary>关联原创作品 · ${g.refs?.length||0}</summary>${db.works.map(w=>check(w.id,w.title,g.refs?.includes(w.id))).join('')||'先到「创作」添加作品'}</details><details><summary>本月日常记录 · ${logs.length}</summary>${logs.map(l=>`<p>${esc(l)}</p>`).join('')}</details>`+field('review','本月复盘',g.review,'area')+((i+1)%3==0?stats(m)+field('quarter','下季度继续做、减少做、想尝试的各一件事',g.quarter,'area'):'')+`<p>${esc(g.finished||'')}</p><div class="wrap">`+['已完成','延期','跳过','撤销'].map(s=>btn(s,()=>{collect();g.status=s=='撤销'?'':s;g.finished=s=='已完成'?date():'';update();road()})).join('')+'</div>',o=>{persist(o);update()})
+}
+const metrics=['收藏','有效评论','新增关注','合作询问','制作分钟']
+function stats(m){let works=db.works.filter(w=>w.date.slice(0,7)<=m&&w.date.slice(0,7)>m.slice(0,5)+pad(+m.slice(-2)-3))
+return '<h2>季度统计 · '+works.length+' 条原创</h2>'+platforms.map((p,j)=>`<p>${p}<br><small>${metrics.map((k,z)=>k+' '+works.reduce((v,w)=>v+Number(w['n'+j+z]||0),0)).join(' · ')}</small></p>`).join('')}
+function long(p){let t={id:uid(),name:p+' 长视频',desc:'整理完整故事或教程，手动发布。',offset:180,days:String(new Date(day()+'T12:00').getDay()),ic:1,len:0,count:1};db.templates.push(t);reschedule();template(t)}
+function creative(){return btn('＋ B 站周任务',()=>long('B 站'))+' '+btn('＋ YouTube 周任务',()=>long('YouTube'))+ card(`<div class="row"><h3>原创作品 · ${db.works.length}</h3>${btn('＋ 新选题',()=>work(),'primary')}</div><p><small>同一作品跨平台发布，只算一次原创。</small></p>`+db.works.map(w=>row(1,w.title,()=>work(w),w.stage+' · '+(platforms.filter((_,i)=>w['p'+i]).join('、')||'待发布'))).join(''))+'<h2>灵感库</h2>'+card(['驻唱前的准备','同一句歌练习前后','男团练习生时期学会的舞蹈细节'].map(s=>row(7,s,()=>work({title:s}))).join(''))+'<h2>本周安排</h2>'+card(db.templates.filter(a=>a.ic==1&&!a.paused).map(a=>row(1,a.name,()=>template(a),a.desc,'周'+[...a.days].map(n=>week[n]).join('、'))).join(''))}
+function work(w={}){
+modal('作品记录',field('title','选题',w.title)+field('date','创作日期',w.date||date(),'date')+field('material','素材位置、链接与文案',w.material,'area')+field('stage','剪辑进度',w.stage||'筹备中')+'<p>手动发布后勾选对应平台</p>'+platforms.map((p,i)=>`<details><summary>${p} · ${w['p'+i]?'已发布':'待发布'}</summary>`+check('p'+i,'已发布',w['p'+i])+field('link'+i,'发布链接',w['link'+i])+metrics.map((k,j)=>field('n'+i+j,k,w['n'+i+j],'number')).join('')+'</details>').join(''),o=>{if(!o.title.trim()||!o.date)return alert('请填写选题与日期');if(!w.id){w.id=uid();db.works.unshift(w)}platforms.forEach((_,i)=>delete w['p'+i]);Object.assign(w,o);reschedule()})
+}
+const empty=()=>({mode:0,other:[]}),parts=b=>b.mode?['整笔工资']:['底薪','提成'],paid=x=>x?.amount!==''&&x?.amount!=null&&!!x.date,sum=list=>list.filter(paid).reduce((s,x)=>s+Math.round(x.amount*100),0)/100,earn=b=>sum(parts(b).map(k=>b[k])),money=n=>n==null||n===''?'待确认':visible?'RM '+Number(n).toLocaleString('en-US',{maximumFractionDigits:2}):'••••',complete=b=>parts(b).every(k=>paid(b[k]))&&b.other.every(paid)
+function entry(b,k,x){
+modal(k,(!k.startsWith('其他')?'':field('source','来源',x?.source)+check('creator','创作合作',x?.creator))+field('amount','实收金额 RM，留空表示待确认',x?.amount,'number')+field('date','到账日期，未到账留空',x?.date,'date')+(x&&b.other.includes(x)?btn('删除这笔',()=>{if(confirm('删除这笔收入？')){b.other.splice(b.other.indexOf(x),1);b.checked=false;update()}},'danger'):''),o=>{if(o.date>date())return alert('到账日期不能晚于今天');if(k.startsWith('其他')){if(x)b.other[b.other.indexOf(x)]=o;else b.other.push(o)}else b[k]=o;b.checked=false;update()})
+}
+function income(){
+let b=db.books[month]??=empty(),year=month.slice(0,4),books=Object.entries(db.books).filter(([m])=>m.startsWith(year)).map(([,v])=>v),w=earn(b),others=sum(b.other),has=parts(b).some(k=>paid(b[k]))
+let line=(k,x)=>row(2,k.startsWith('其他')?x.source||k:k,()=>entry(b,k,x),paid(x)?x.date:'待结算',money(x?.amount))
+return field('mon','收入所属月份',month,'month')+card(`<div class="row"><b>本月实收</b>${btn(visible?'隐藏金额':'显示金额',()=>{visible=!visible;render()})}</div><div class="num">${money(has||b.other.some(paid)?w+others:null)}</div><p>工作 ${money(has?w:null)}　其他 ${money(b.other.some(paid)?others:null)}</p><small>约定底薪 ${money(db.base)} · 工作参考 ${money(db.ref)} ${db.ref&&parts(b).every(k=>paid(b[k]))?' · 差额 '+money(w-db.ref):''}</small>`+btn('设置约定金额',amounts,'plain'))+card(`<div class="row"><h3>${b.mode?'整笔工资':'分项录入'}</h3>${btn('切换模式',()=>{if(confirm('切换后只统计当前模式，保留另一模式原记录。请重新核对。')){b.mode=1-b.mode;b.checked=false;update()}})}</div>`+parts(b).map(k=>line(k,b[k])).join('')+`<h2>其他收入</h2><small>其中创作合作 ${money(sum(b.other.filter(x=>x.creator)))}</small>`+b.other.map(x=>line('其他收入',x)).join('')+btn('＋ 其他收入',()=>entry(b,'其他收入'),'wide')+btn(b.checked?'已核对 · 撤销':'确认本月已核对',()=>{if(!complete(b))return alert('还有待结算项，请补齐实收金额和到账日');b.checked=!b.checked;update()},'primary wide')+btn('改约核对日期 '+(b.due||''),()=>modal('改约到账日',field('due','日期',b.due,'date'),o=>{b.due=o.due;b.checked=false;if(active())schedule(active());update()}),'wide'))+card(`<h3>${year} 年 · 已核对 ${books.filter(b=>b.checked).length} / 12</h3><p>累计实收 ${money(books.reduce((v,b)=>v+earn(b)+sum(b.other),0))}</p>`+plan.map((_,i)=>{let m=year+'-'+pad(i+1),b=db.books[m];return row(2,(i+1)+' 月',()=>{month=m;render();scrollTo(0,0)},b?.checked?'已核对':'待补',b&&[...parts(b).map(k=>b[k]),...b.other].some(paid)?money(earn(b)+sum(b.other)):'—')}).join(''))
+}
+function amounts(){modal('仅保存在本机',field('base','约定底薪 RM',db.base,'number')+field('ref','工作月收入参考 RM（含提成）',db.ref,'number'),o=>{Object.assign(db,o);update()})}
+
+
+function template(a={name:'',desc:'',days:'0123456',len:0,offset:30,count:1,ic:0}){
+modal('提醒模板',field('name','任务名',a.name)+field('desc','提醒内容',a.desc,'area')+field('offset',a.id=='prep'?'上班前分钟':a.id=='off'?'下班后分钟':'起床后分钟（重复时为间隔）',a.offset,'number')+field('len','计时分钟',a.len,'number')+(!['off','prep'].includes(a.id)?field('count','每日次数（1–12）',a.count,'number'):'')+'<div class="wrap">'+[...week].map((s,i)=>check('d'+i,s,a.days.includes(i))).join('')+'</div>'+check('paused','暂停提醒',a.paused)+(a.id?btn('删除模板',()=>{if(confirm('删除此模板？已完成记录会保留。')){db.templates=db.templates.filter(t=>t!==a);reschedule()}},'danger'):''),o=>{if(!o.name.trim())return alert('请输入任务名');if(!a.id){a.id=uid();db.templates.push(a)}Object.assign(a,{name:o.name,desc:o.desc,len:+o.len,offset:+o.offset,count:Math.max(1,Math.min(12,Math.floor(+o.count||1))),days:[...'0123456'].filter(i=>o['d'+i]).join(''),paused:!!o.paused});reschedule()})
+}
+function reschedule(){if(active())schedule(active());update()}
+function history(){
+let [y,m]=cal.split('-').map(Number)
+function move(n){cal=date(new Date(y,m-1+n,1)).slice(0,7);history()}
+modal('历史日历',`<div class="row">${btn('‹',()=>move(-1))}<b>${cal}</b>${btn('›',()=>move(1))}</div><p class="calendar">${[...week].map(s=>`<small>${s}</small>`).join('')}${'<span></span>'.repeat(new Date(y,m-1,1).getDay())}${Array.from({length:new Date(y,m,0).getDate()},(_,i)=>{let s=cal+'-'+pad(i+1),d=db.days[s];return btn(i+1,()=>d?modal(s,btn('返回日历',history)+`<p>${d.time} 起床 ${d.off?' · '+hm(d.off)+' 下班':''}</p>`+d.tasks.map(a=>`<p>${esc(a.name)} · ${esc(a.state||'未完成')}<br><small>${esc(a.note)}</small></p>`).join('')):toast('当天没有记录'),d?'primary':'plain')}).join('')}</p><small>紫色日期有记录</small>`)
+}
+function download(data,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+async function restore(file){
+try{let x=JSON.parse(await file.text());if(Array.isArray(x.media))return await unpack(x.media);if(x.v!==1||!Array.isArray(x.works)||!Array.isArray(x.templates)||!x.days||!x.goals||!x.books||!Object.values(x.days).every(d=>Array.isArray(d.tasks))||!Object.values(x.books).every(b=>Array.isArray(b.other)))throw Error()
+let summary=['days','goals','books','works','templates'].map((k,i)=>{let ids=o=>Array.isArray(o[k])?o[k].map(w=>w.id):Object.keys(o[k]),old=new Set(ids(db)),arr=ids(x);return `<p>${['日程','月目标','账本','作品','模板'][i]} ${arr.length} 项 · 重合 ${arr.filter(a=>old.has(a)).length} 项 · 仅本机 ${[...old].filter(id=>!arr.includes(id)).length} 项</p>`}).join('')
+modal('恢复预览',summary+'<strong>将用备份完整替换本机记录，建议先导出当前数据。</strong>'+btn('先备份本机',backup,'wide'),()=>{let old=db;try{db=x;db.notify=false;page=0;visible=false;render();localStorage.setItem(key,JSON.stringify(db));dlg.close();toast('恢复成功')}catch{db=old;render();alert('恢复失败，已保留原数据')}},'确认替换')
+}catch{alert('无法读取，请选择熊仔提醒的 JSON 备份')}}
+function backup(){download(db,'Bear2027-'+date())}
+async function notify(title){if(!db.notify||globalThis.Notification?.permission!='granted')return;try{let r=await navigator.serviceWorker?.getRegistration();if(r)await r.showNotification(title,{tag:'bear-'+now()});else new Notification(title)}catch{toast('通知不可用，请检查设备设置')}}
+async function enable(){if(!globalThis.Notification)return alert('此环境不支持通知，请尝试添加到手机主屏幕后打开。');db.notify=(await Notification.requestPermission())=='granted';update();if(db.notify)notify('测试提醒');else alert('未获授权，清单仍可使用')}
+function settings(){return card(row(0,'外观',()=>{db.theme=({自动:'浅色',浅色:'深色',深色:'自动'})[db.theme];update()},db.theme)+row(4,'历史日历',history)+row(7,'演出班次',()=>modal('演出班次',field('shift','上班',db.shift,'time')+field('end','次日预计下班',db.end,'time'),o=>{if(o.shift&&o.end){Object.assign(db,o);if(active())Object.assign(active(),o);reschedule()}}),db.shift+' – '+db.end)+row(0,db.notify?'关闭提醒':'开启提醒',()=>db.notify?(db.notify=false,update()):enable(),'网页需保持运行，锁屏或关闭后可能暂停。')+btn('发送测试通知',enable,'wide'))+card(row(4,'导出 JSON 备份',backup,'含私人账本，请妥善保存')+row(4,'单独导出媒体包',()=>pack().catch(()=>alert('附件过大，请保留原始文件')),'媒体与记录分开保存，均从下方恢复')+row(4,'恢复备份',()=>$('#restore').click(),'预览冲突后再替换')+'<input hidden id="restore" type="file" accept=".json" style="display:none"><small>记录保存在当前浏览器，清除网站数据前请备份。月目标支持本地附件，大视频建议保存链接。</small>')+'<h2>日常与创作模板</h2>'+card(db.templates.map(a=>row(a.ic,a.name,()=>template(a),a.paused?'已暂停':a.desc)).join('')+btn('＋ 新建提醒',()=>template(),'wide'))}
+const names=['今天','创作','收入','设置']
+function go(i){dlg.close();visible=false;page=i;render();scrollTo(0,0)}
+function render(){
+if(!dlg.open)actions=[]
+document.body.classList.toggle('dark',db.theme=='深色'||db.theme=='自动'&&matchMedia('(prefers-color-scheme: dark)').matches)
+let dt=new Date(day()+'T12:00')
+$('main').innerHTML=`<header><div><small>${dt.getMonth()+1} 月 ${dt.getDate()} 日　星期${week[dt.getDay()]}　·　熊仔提醒</small><h1>${names[page]}</h1></div>${btn(icon(4),history)}</header>`+[today,creative,income,settings][page]()
+$('nav').innerHTML=names.map((s,i)=>btn(icon(i)+s,()=>go(i),i==page?'on':'')).join('')
+if($('#restore'))$('#restore').onchange=e=>restore(e.target.files[0])
+if($('[name=mon]'))$('[name=mon]').onchange=e=>{if(e.target.value){month=e.target.value;render()}}
+}
+let last=''
+function tick(){
+tickTimer()
+let d=active();if(!d)return
+let due=d.tasks.filter(a=>!a.state&&!a.free&&!a.sent&&(a.until||a.at)<=now())
+if(due.length){due.forEach(a=>a.sent=true);save();if(!quiet(d)){let fresh=due.filter(a=>now()-(a.until||a.at)<min);if(fresh.length)notify(fresh.map(a=>a.kind=='pay'?'月末复盘':a.name).join(' · '))}}
+let k=hm(now());if(k!=last&&!dlg.open&&!page){render();last=k}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&page==2){visible=false;dlg.close();render()}else if(!document.hidden)tick()})
+render();setInterval(tick,1000)
