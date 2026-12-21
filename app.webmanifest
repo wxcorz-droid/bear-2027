@@ -1,1 +1,16 @@
-{"name":"熊仔提醒 · 2027","short_name":"熊仔提醒","start_url":"./","display":"standalone","theme_color":"#28234c","background_color":"#f3f4f9"}
+{
+  "name": "熊仔提醒 · 2027",
+  "short_name": "熊仔提醒",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#28234c",
+  "background_color": "#f3f4f9",
+  "icons": [
+    {
+      "src": "./bear-silver.png",
+      "type": "image/png",
+      "sizes": "1254x1254",
+      "purpose": "any"
+    }
+  ]
+}
