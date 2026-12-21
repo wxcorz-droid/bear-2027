@@ -30,7 +30,7 @@ let pending=db.works.flatMap(w=>platforms.slice(0,2).filter((p,i)=>!w['p'+i]&&(w
 if(pending.length){let a=list.find(a=>a.kind=='create2');if(a)a.desc+=' 待发：'+pending.join('、')}
 let m=d.date.slice(0,7),last=date(new Date(base+86400000)).slice(0,7)!=m
 for(let k of new Set([...(last?[m]:[]),...Object.keys(db.books).filter(k=>db.books[k].due==d.date)])){
-if(!db.books[k]?.checked&&(!db.books[k]?.due||db.books[k].due==d.date))list.push({id:'pay'+k,kind:'pay',name:'核对工资和提成',desc:k+' · 月末复盘'+(+k.slice(-2)%3==0?'、季度创作总结':'')+(k.endsWith('12')?'、年度总结':''),at:base,ic:2})}
+if(!db.books[k]?.checked&&(!db.books[k]?.due||db.books[k].due==d.date))list.push({id:'pay'+k,kind:'pay',name:'核对工资、支出与存款',desc:k+' · 月末复盘'+(+k.slice(-2)%3==0?'、季度创作总结':'')+(k.endsWith('12')?'、年度总结':''),at:base,ic:2})}
 for(let a of d.tasks||[])if(a.state){list=list.filter(b=>b.id!=a.id);list.push(a)}
 else{let b=list.find(b=>b.id==a.id);if(b)Object.assign(b,{note:a.note,checks:a.checks,sent:b.at==a.at&&a.sent,until:a.at==b.at?a.until:null})}
 d.tasks=list.sort((a,b)=>a.at-b.at)
@@ -91,10 +91,55 @@ const empty=()=>({mode:0,other:[]}),parts=b=>b.mode?['整笔工资']:['底薪','
 function entry(b,k,x){
 modal(k,(!k.startsWith('其他')?'':field('source','来源',x?.source)+check('creator','创作合作',x?.creator))+field('amount','实收金额 RM，留空表示待确认',x?.amount,'number')+field('date','到账日期，未到账留空',x?.date,'date')+(x&&b.other.includes(x)?btn('删除这笔',()=>{if(confirm('删除这笔收入？')){b.other.splice(b.other.indexOf(x),1);b.checked=false;update()}},'danger'):''),o=>{if(o.date>date())return alert('到账日期不能晚于今天');if(k.startsWith('其他')){if(x)b.other[b.other.indexOf(x)]=o;else b.other.push(o)}else b[k]=o;b.checked=false;update()})
 }
+
+const roundRM=n=>Math.round(n*100)/100
+function budgetPlan(){
+let start=db.budget?.start??100000,cap=db.budget?.cap??8000,goal=db.budget?.goal??12000
+return {start,cap,goal,target:n=>roundRM(start+goal*n)}
+}
+function cashFor(m){
+let entries=Object.values(db.books).flatMap(b=>[...parts(b).map(k=>b[k]),...b.other]).filter(x=>paid(x)&&x.date.slice(0,7)===m)
+return entries.length?sum(entries):null
+}
+function editBudget(){
+let {start,cap,goal}=budgetPlan()
+modal('调整 2027 计划','<p>这里只改全年预算，已记录的收支与真实存款保持不变。</p>'+field('start','年初假设存款 RM',start,'number')+field('cap','每月支出上限 RM',cap,'number')+field('goal','每月目标存款 RM',goal,'number'),o=>{
+if([o.start,o.cap,o.goal].some(v=>v===''||!Number.isFinite(+v)))return alert('请填完整，零金额请填 0')
+db.budget={start:+o.start,cap:+o.cap,goal:+o.goal};update()})
+}
+function editSpend(m){
+let x=db.spend?.[m]||{}
+modal(m+' · 支出与存款','<p>填写当月累计金额，保存时更新原值。转入自己的储蓄账户不算支出。</p>'+field('cost','累计支出 RM（含房租、还款、税费等）',x.cost,'number')+field('actual','实际存款总余额 RM（可留空）',x.actual,'number')+field('note','本月备注',x.note)+'<small>留空表示未记录，明确填 0 才算零。金额和备注只保存在本机及导出的备份中。</small>',o=>{db.spend??={};db.spend[m]=o;update()})
+}
+function budgetView(){
+let m=month.startsWith('2027-')?month:date()<'2027'?'2027-01':'2027-12',n=+m.slice(-2),{start,cap,goal,target}=budgetPlan(),x=db.spend?.[m]||{},cash=cashFor(m),cost=x.cost==null||x.cost===''?null:+x.cost,actual=x.actual==null||x.actual===''?null:+x.actual
+let jump=j=>{month='2027-'+pad(j);render();$('#budgetTitle')?.scrollIntoView({block:'start'})}
+let info=(l,s)=>`<p class="row"><small>${l}</small><b>${s}</b></p>`
+return card(`<div class="row"><h3 id="budgetTitle">2027 存钱计划</h3>${btn(visible?'隐藏金额':'显示金额',()=>{visible=!visible;render()},'plain')}</div>
+<small>${db.budget?'自定计划':'假设方案'} · 年初 ${money(start)}，不计入实收</small>
+<div style="background:var(--soft);border-radius:18px;padding:15px;margin:14px 0"><div class="row"><div><small>每月目标存入</small><h3>${money(goal)}</h3></div><div><small>月支出上限</small><h3>${money(cap)}</h3></div></div>
+<div style="height:7px;border-radius:8px;background:#c9c6ee;overflow:hidden;margin:12px 0"><div style="height:100%;width:${100*goal/(cap+goal||1)}%;background:#6658db"></div></div><small>按每月可支配 ${money(roundRM(goal+cap))} 估算${cap+goal?' · 储蓄率 '+Math.round(goal/(cap+goal)*100)+'%':''}</small></div>
+<details><summary>每月怎么花 · 建议分配</summary>${['房租、水电和交通','吃饭与日用品','声乐、舞蹈和创作','社交与娱乐','机动预留'].map((s,i)=>info(s,money(roundRM(cap*[.375,.25,.15,.125,.1][i])))).join('')}<small>优先覆盖必要开销。提成未到时，先减少娱乐和可推迟的消费，未用完的预算转入储蓄。</small></details>
+<div class="row">${btn('‹',()=>jump(n===1?12:n-1))}<b>2027 年 ${n} 月${month===m?'':' · 预览'}</b>${btn('›',()=>jump(n===12?1:n+1))}</div>
+${info('月底目标余额',money(target(n)))}
+${info('实际到账',money(cash))}
+${info('累计花费',cost===null?'未记录':money(cost))}
+${cost===null?'':info(cost>cap?'已超预算':'预算剩余',money(Math.abs(roundRM(cap-cost))))}
+${cash===null?'':info('按支出上限预计可存',money(roundRM(cash-cap)))}
+${cash===null||cost===null?'':info('当前收支结余',money(roundRM(cash-cost)))}
+${info('实际存款余额',actual===null?'未核对':money(actual))}
+${actual===null?'':info(actual>=target(n)?'领先目标':'距离目标',money(Math.abs(roundRM(actual-target(n)))))}
+${visible&&x.note?`<p>${esc(x.note)}</p>`:''}
+<small>按到账日期合计，未到账的提成不算。结余为负代表有缺口。实际存款以手动核对为准。</small>
+${btn('记录 '+n+' 月支出和余额',()=>editSpend(m),'primary wide')}
+<h2>阶段目标</h2>${[1,3,6,9,12].map(j=>{let v=db.spend?.['2027-'+pad(j)]?.actual;return row(4,j+' 月底',()=>jump(j),v==null||v===''?'未核对':'实际 '+money(+v),money(target(j)))}).join('')}
+${btn('调整起点与每月预算',editBudget,'wide')}`)
+}
+
 function income(){
 let b=db.books[month]??=empty(),year=month.slice(0,4),books=Object.entries(db.books).filter(([m])=>m.startsWith(year)).map(([,v])=>v),w=earn(b),others=sum(b.other),has=parts(b).some(k=>paid(b[k]))
 let line=(k,x)=>row(2,k.startsWith('其他')?x.source||k:k,()=>entry(b,k,x),paid(x)?x.date:'待结算',money(x?.amount))
-return field('mon','收入所属月份',month,'month')+card(`<div class="row"><b>本月实收</b>${btn(visible?'隐藏金额':'显示金额',()=>{visible=!visible;render()})}</div><div class="num">${money(has||b.other.some(paid)?w+others:null)}</div><p>工作 ${money(has?w:null)}　其他 ${money(b.other.some(paid)?others:null)}</p><small>约定底薪 ${money(db.base)} · 工作参考 ${money(db.ref)} ${db.ref&&parts(b).every(k=>paid(b[k]))?' · 差额 '+money(w-db.ref):''}</small>`+btn('设置约定金额',amounts,'plain'))+card(`<div class="row"><h3>${b.mode?'整笔工资':'分项录入'}</h3>${btn('切换模式',()=>{if(confirm('切换后只统计当前模式，保留另一模式原记录。请重新核对。')){b.mode=1-b.mode;b.checked=false;update()}})}</div>`+parts(b).map(k=>line(k,b[k])).join('')+`<h2>其他收入</h2><small>其中创作合作 ${money(sum(b.other.filter(x=>x.creator)))}</small>`+b.other.map(x=>line('其他收入',x)).join('')+btn('＋ 其他收入',()=>entry(b,'其他收入'),'wide')+btn(b.checked?'已核对 · 撤销':'确认本月已核对',()=>{if(!complete(b))return alert('还有待结算项，请补齐实收金额和到账日');b.checked=!b.checked;update()},'primary wide')+btn('改约核对日期 '+(b.due||''),()=>modal('改约到账日',field('due','日期',b.due,'date'),o=>{b.due=o.due;b.checked=false;if(active())schedule(active());update()}),'wide'))+card(`<h3>${year} 年 · 已核对 ${books.filter(b=>b.checked).length} / 12</h3><p>累计实收 ${money(books.reduce((v,b)=>v+earn(b)+sum(b.other),0))}</p>`+plan.map((_,i)=>{let m=year+'-'+pad(i+1),b=db.books[m];return row(2,(i+1)+' 月',()=>{month=m;render();scrollTo(0,0)},b?.checked?'已核对':'待补',b&&[...parts(b).map(k=>b[k]),...b.other].some(paid)?money(earn(b)+sum(b.other)):'—')}).join(''))
+return field('mon','收入所属月份',month,'month')+card(`<div class="row"><b>本月实收</b>${btn(visible?'隐藏金额':'显示金额',()=>{visible=!visible;render()})}</div><div class="num">${money(has||b.other.some(paid)?w+others:null)}</div><p>工作 ${money(has?w:null)}　其他 ${money(b.other.some(paid)?others:null)}</p><small>约定底薪 ${money(db.base)} · 工作参考 ${money(db.ref)} ${db.ref&&parts(b).every(k=>paid(b[k]))?' · 差额 '+money(w-db.ref):''}</small>`+btn('设置约定金额',amounts,'plain'))+budgetView()+card(`<div class="row"><h3>${b.mode?'整笔工资':'分项录入'}</h3>${btn('切换模式',()=>{if(confirm('切换后只统计当前模式，保留另一模式原记录。请重新核对。')){b.mode=1-b.mode;b.checked=false;update()}})}</div>`+parts(b).map(k=>line(k,b[k])).join('')+`<h2>其他收入</h2><small>其中创作合作 ${money(sum(b.other.filter(x=>x.creator)))}</small>`+b.other.map(x=>line('其他收入',x)).join('')+btn('＋ 其他收入',()=>entry(b,'其他收入'),'wide')+btn(b.checked?'已核对 · 撤销':'确认本月已核对',()=>{if(!complete(b))return alert('还有待结算项，请补齐实收金额和到账日');b.checked=!b.checked;update()},'primary wide')+btn('改约核对日期 '+(b.due||''),()=>modal('改约到账日',field('due','日期',b.due,'date'),o=>{b.due=o.due;b.checked=false;if(active())schedule(active());update()}),'wide'))+card(`<h3>${year} 年 · 已核对 ${books.filter(b=>b.checked).length} / 12</h3><p>累计实收 ${money(books.reduce((v,b)=>v+earn(b)+sum(b.other),0))}</p>`+plan.map((_,i)=>{let m=year+'-'+pad(i+1),b=db.books[m];return row(2,(i+1)+' 月',()=>{month=m;render();scrollTo(0,0)},b?.checked?'已核对':'待补',b&&[...parts(b).map(k=>b[k]),...b.other].some(paid)?money(earn(b)+sum(b.other)):'—')}).join(''))
 }
 function amounts(){modal('仅保存在本机',field('base','约定底薪 RM',db.base,'number')+field('ref','工作月收入参考 RM（含提成）',db.ref,'number'),o=>{Object.assign(db,o);update()})}
 
