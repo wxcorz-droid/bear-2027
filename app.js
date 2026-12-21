@@ -10,9 +10,9 @@ let db=JSON.parse(localStorage.getItem(key)||'null')||{v:1,days:{},goals:{},book
 ['meal','第一餐',0,'先喝点水，想好第一餐吃什么。',0,6],['body','体态放松',20,'收腹挺胸，放松肩膀，腹式呼吸。',5,9],['en','英语发音',60,'今天读准一组音，试试 ship 和 sheep。',10,8],['sing','声乐练习',100,'选一句难唱的，录一遍，回听一遍。',15,7],['gym','健身计划',150,'打开今天的健身计划。',0,9,'023456'],['water','喝水提醒',120,'喝口水，抬起手机，换左手拿。',0,6,'0123456',3],['prep','上班准备',45,'准备出门，看看今晚的歌单。',0,7],['off','演出复盘',0,'今天哪一首唱得最舒服？',0,7],
 ...['选一段喜欢的 K-pop 编舞，拍全身和细节两遍。','把最有表现力的动作放到开头，剪 20–40 秒竖屏，导出无水印母版。','小红书写练习心得，Instagram Reels 配一句简短英文。','回听一段录音，记录下周重点、健身次数和体态感受，检查月目标与各平台数据。'].map((s,i)=>['create'+i,['拍摄','剪辑','双平台发布','每周复盘'][i],180,s,0,1,'2450'[i]])].map(([id,name,offset,desc,len,ic,days='0123456',count=1])=>({id,name,offset,desc,len,ic,days,count}))}
 let page=0,visible=false,month=date().slice(0,7),cal=month,actions=[],submit,alarm,toastTimer
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(db))}catch{alert('设备空间不足，请先导出备份。')}},toast=s=>{$('#toast').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2400)},btn=(s,f,c='')=>`<button type="button" class="${c}" data-a="${actions.push(f)-1}">${s}</button>`,row=(ic,s,f,sub='',tail='›')=>btn(`<span class="tile">${icon(ic)}</span><b>${esc(s)}${sub?`<br><small>${esc(sub)}</small>`:''}</b><i>${esc(tail)}</i>`,f,'item'),card=s=>`<section>${s}</section>`,field=(n,l,v='',t='text')=>`<label>${l}${t=='area'?`<textarea rows="3" name="${n}">${esc(v)}</textarea>`:`<input name="${n}" type="${t}" value="${esc(v)}" ${t=='number'?'min="0" step="0.01"':''}>`}</label>`,check=(n,l,v)=>`<label><input type="checkbox" name="${n}" ${v?'checked':''}> ${esc(l)}</label>`
+const save=()=>persistDB().catch(()=>alert('保存失败，请检查本机空间或其他标签页的更改。')),toast=s=>{$('#toast').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',2400)},btn=(s,f,c='')=>`<button type="button" class="${c}" data-a="${actions.push(f)-1}">${s}</button>`,row=(ic,s,f,sub='',tail='›')=>btn(`<span class="tile">${icon(ic)}</span><b>${esc(s)}${sub?`<br><small>${esc(sub)}</small>`:''}</b><i>${esc(tail)}</i>`,f,'item'),card=s=>`<section>${s}</section>`,field=(n,l,v='',t='text')=>`<label>${l}${t=='area'?`<textarea rows="3" name="${n}">${esc(v)}</textarea>`:`<input name="${n}" type="${t}" value="${esc(v)}" ${t=='number'?'min="0" step="0.01"':''}>`}</label>`,check=(n,l,v)=>`<label><input type="checkbox" name="${n}" ${v?'checked':''}> ${esc(l)}</label>`
 document.onclick=e=>{let b=e.target.closest('[data-a]');if(b)actions[b.dataset.a]()}
-function modal(title,html,fn,label='保存'){submit=fn;dlg.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${btn('关闭',()=>dlg.close(),'plain')}</div><form>${html}${fn?`<button class="primary wide">${label}</button>`:''}</form>`;dlg.showModal();dlg.scrollTop=0;dlg.querySelector('form').onsubmit=e=>{e.preventDefault();fn?.(Object.fromEntries(new FormData(e.target)))}}
+function modal(title,html,fn,label='保存'){if(locked)return;submit=fn;dlg.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${btn('关闭',()=>dlg.close(),'plain')}</div><form>${html}${fn?`<button class="primary wide">${label}</button>`:''}</form>`;dlg.showModal();dlg.scrollTop=0;dlg.querySelector('form').onsubmit=e=>{e.preventDefault();fn?.(Object.fromEntries(new FormData(e.target)))}}
 function update(){save();dlg.close();render()}
 const active=()=>db.days[db.current],day=()=>db.current||date(),idx=()=>day()<'2027'?0:day()>'2027-12-31'?11:+day().slice(5,7)-1,goal=i=>db.goals[i]??={},progress=()=>Object.values(db.goals).filter(g=>g.status=='已完成').length
 function schedule(d){
@@ -118,7 +118,7 @@ let info=(l,s)=>`<p class="row"><small>${l}</small><b>${s}</b></p>`
 return card(`<div class="row"><h3 id="budgetTitle">2027 存钱计划</h3>${btn(visible?'隐藏金额':'显示金额',()=>{visible=!visible;render()},'plain')}</div>
 <small>${db.budget?'自定计划':'假设方案'} · 年初 ${money(start)}，不计入实收</small>
 <div style="background:var(--soft);border-radius:18px;padding:15px;margin:14px 0"><div class="row"><div><small>每月目标存入</small><h3>${money(goal)}</h3></div><div><small>月支出上限</small><h3>${money(cap)}</h3></div></div>
-<div style="height:7px;border-radius:8px;background:#c9c6ee;overflow:hidden;margin:12px 0"><div style="height:100%;width:${100*goal/(cap+goal||1)}%;background:#6658db"></div></div><small>按每月可支配 ${money(roundRM(goal+cap))} 估算${cap+goal?' · 储蓄率 '+Math.round(goal/(cap+goal)*100)+'%':''}</small></div>
+<div style="height:7px;border-radius:8px;background:#c9c6ee;overflow:hidden;margin:12px 0"><div style="height:100%;width:${100*goal/(cap+goal||1)}%;background:var(--solid)"></div></div><small>按每月可支配 ${money(roundRM(goal+cap))} 估算${cap+goal?' · 储蓄率 '+Math.round(goal/(cap+goal)*100)+'%':''}</small></div>
 <details><summary>每月怎么花 · 建议分配</summary>${['房租、水电和交通','吃饭与日用品','声乐、舞蹈和创作','社交与娱乐','机动预留'].map((s,i)=>info(s,money(roundRM(cap*[.375,.25,.15,.125,.1][i])))).join('')}<small>优先覆盖必要开销。提成未到时，先减少娱乐和可推迟的消费，未用完的预算转入储蓄。</small></details>
 <div class="row">${btn('‹',()=>jump(n===1?12:n-1))}<b>2027 年 ${n} 月${month===m?'':' · 预览'}</b>${btn('›',()=>jump(n===12?1:n+1))}</div>
 ${info('月底目标余额',money(target(n)))}
@@ -157,12 +157,100 @@ function download(data,name){let a=document.createElement('a');a.href=URL.create
 async function restore(file){
 try{let x=JSON.parse(await file.text());if(Array.isArray(x.media))return await unpack(x.media);if(!goodBody(x)||x.v!==1||!Array.isArray(x.works)||!Array.isArray(x.templates)||!x.days||!x.goals||!x.books||!Object.values(x.days).every(d=>Array.isArray(d.tasks))||!Object.values(x.books).every(b=>Array.isArray(b.other)))throw Error()
 let summary=['days','goals','books','works','templates','weights','sizes'].map((k,i)=>{let ids=o=>Array.isArray(o[k])?o[k].map(w=>w.id):Object.keys(o[k]||{}),old=new Set(ids(db)),arr=ids(x);return `<p>${['日程','月目标','账本','作品','模板','体重','三围'][i]} ${arr.length} 项 · 重合 ${arr.filter(a=>old.has(a)).length} 项 · 仅本机 ${[...old].filter(id=>!arr.includes(id)).length} 项</p>`}).join('')
-modal('恢复预览',summary+'<strong>将用备份完整替换本机记录，建议先导出当前数据。</strong>'+btn('先备份本机',backup,'wide'),()=>{let old=db;try{db=x;db.notify=false;page=0;visible=false;render();localStorage.setItem(key,JSON.stringify(db));dlg.close();toast('恢复成功')}catch{db=old;render();alert('恢复失败，已保留原数据')}},'确认替换')
+modal('恢复预览',summary+'<strong>将用备份完整替换本机记录，建议先导出当前数据。</strong>'+btn('先备份本机',backup,'wide'),async()=>{let old=db;try{db=x;db.notify=false;page=0;visible=false;await persistDB();dlg.close();render();toast('恢复成功')}catch{db=old;render();alert('恢复失败，已保留原数据')}},'确认替换')
 }catch{alert('无法读取，请选择熊仔提醒的 JSON 备份')}}
-function backup(){download(db,'Bear2027-'+date())}
+function backup(){if(locked)return;download(db,'Bear2027-'+date())}
 async function notify(title){if(!db.notify||globalThis.Notification?.permission!='granted')return;try{let r=await navigator.serviceWorker?.getRegistration();if(r)await r.showNotification(title,{tag:'bear-'+now()});else new Notification(title)}catch{toast('通知不可用，请检查设备设置')}}
 async function enable(){if(!globalThis.Notification)return alert('此环境不支持通知，请尝试添加到手机主屏幕后打开。');db.notify=(await Notification.requestPermission())=='granted';update();if(db.notify)notify('测试提醒');else alert('未获授权，清单仍可使用')}
-function settings(){return card(row(0,'外观',()=>{db.theme=({自动:'浅色',浅色:'深色',深色:'自动'})[db.theme];update()},db.theme)+row(4,'历史日历',showCalendar)+row(7,'演出班次',()=>modal('演出班次',field('shift','上班',db.shift,'time')+field('end','次日预计下班',db.end,'time'),o=>{if(o.shift&&o.end){Object.assign(db,o);if(active())Object.assign(active(),o);reschedule()}}),db.shift+' – '+db.end)+row(0,db.notify?'关闭提醒':'开启提醒',()=>db.notify?(db.notify=false,update()):enable(),'网页需保持运行，锁屏或关闭后可能暂停。')+btn('发送测试通知',enable,'wide'))+card(row(4,'导出 JSON 备份',backup,'含账本与身体记录，请妥善保存')+row(4,'单独导出媒体包',()=>pack().catch(()=>alert('附件过大，请保留原始文件')),'媒体与记录分开保存，均从下方恢复')+row(4,'恢复备份',()=>$('#restore').click(),'预览冲突后再替换')+'<input hidden id="restore" type="file" accept=".json" style="display:none"><small>记录保存在当前浏览器，清除网站数据前请备份。月目标支持本地附件，大视频建议保存链接。</small>')+'<h2>日常与创作模板</h2>'+card(db.templates.map(a=>row(a.ic,a.name,()=>template(a),a.paused?'已暂停':a.desc)).join('')+btn('＋ 新建提醒',()=>template(),'wide'))}
+
+const themes=[
+['暮光紫','#6154dc','#b6afff','#f3f4f9','#eeedff',0],
+['海洋蓝','#1763bc','#87c6ff','#f0f6fc','#e1efff',-32],
+['松林绿','#107353','#7dddb6','#eff7f3','#dcf5eb',-97],
+['玫瑰粉','#b4356b','#ff9ec5','#fcf2f6','#ffe3ef',82],
+['琥珀橙','#af4e0b','#ffb679','#fcf5ec','#ffebd7',141],
+['石墨灰','#414650','#c8ced9','#f1f2f4','#e5e8ed',0]]
+function paint(){
+let dark=document.body.classList.contains('dark'),[name,base,light,bg,soft,angle]=themes[db.tint]||themes[0],style=document.body.style
+for(let [k,v] of Object.entries({accent:dark?light:base,solid:base,bg:dark?`color-mix(in srgb,${base} 10%,#101117)`:bg,soft:dark?`color-mix(in srgb,${base} 27%,#1e202a)`:soft,art:name==='石墨灰'?'grayscale(1)':`hue-rotate(${angle}deg)`}))style.setProperty('--'+k,v)
+}
+function accents(){return card(`<div class="row"><h3>主题颜色</h3><strong>${(themes[db.tint]||themes[0])[0]}</strong></div><div class="swatches">`+themes.map(([name,color],i)=>btn(`<span style="background:${color}">${(db.tint||0)===i?'✓':''}</span>${name}`,()=>{db.tint=i;update()},(db.tint||0)===i?'on':'plain')).join('')+'</div>')}
+const vaultKey=key+'.vault',rand=n=>crypto.getRandomValues(new Uint8Array(n)),encode=a=>{let str='';for(let i=0;i<a.length;i+=8192)str+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(str)},decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+let vault=localStorage.getItem(vaultKey),locked=!!vault,session=null,queue=Promise.resolve(),pending=0,busy=false,hiddenAt=0
+async function derive(p,salt){
+let base=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey'])
+return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:decode(salt),iterations:600000},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+async function seal(s,plain){
+let iv=rand(12),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},s.k,new TextEncoder().encode(plain))
+return JSON.stringify({version:1,salt:s.salt,iv:encode(iv),data:encode(new Uint8Array(cipher))})
+}
+async function readVault(raw,p){
+let v=JSON.parse(raw),k=await derive(p,v.salt),data=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(v.iv)},k,decode(v.data))
+return {session:{k,salt:v.salt},records:JSON.parse(new TextDecoder().decode(data))}
+}
+function writeVault(raw){
+if(localStorage.getItem(vaultKey)!==vault)throw Error('stale')
+localStorage.setItem(vaultKey,raw);vault=raw;localStorage.removeItem(key)
+}
+function persistDB(){
+if(locked||busy)return Promise.reject(Error('locked'))
+let plain=JSON.stringify(db),s=session
+if(!s){try{if(localStorage.getItem(vaultKey))throw Error('stale');localStorage.setItem(key,plain);return Promise.resolve()}catch(e){return Promise.reject(e)}}
+pending++
+let task=queue.then(async()=>{if(s.salt!==JSON.parse(vault).salt)throw Error('stale');let prev=vault,raw=await seal(s,plain);if(prev!==vault)throw Error('stale');writeVault(raw)})
+queue=task.catch(()=>{}).finally(()=>pending--)
+return task
+}
+function passInput(n,label,newPass=false){return `<label>${label}<input name="${n}" type="password" autocomplete="${newPass?'new-password':'current-password'}" required ${newPass?'minlength="8"':''} maxlength="128"></label>`}
+function security(){
+return card(`<div class="row"><h3>应用密码</h3><small>${vault?'已开启':'未开启'}</small></div><p><small>仅本机生效。重新打开或离开 1 分钟后锁定，锁定时暂停网页提醒。媒体附件和导出的备份不加密，请妥善保管。</small></p>`+(vault?btn('立即锁定',lockNow,'wide primary')+`<div class="row">${btn('更改密码',()=>passwordForm(false),'plain')}${btn('关闭密码',()=>passwordForm(true),'plain danger')}</div>`:btn('设置密码',()=>passwordForm(false),'wide primary')))
+}
+function passwordForm(remove){
+modal(remove?'关闭密码':vault?'更改密码':'设置密码',(vault?passInput('old','当前密码'):'')+(remove?'<p>关闭后主记录将以明文保存在本机。</p>':passInput('p','新密码 · 至少 8 位',true)+passInput('again','再次输入新密码',true)+`<p>每次打开或离开 1 分钟后需要解锁。忘记密码无法找回加密记录，请先备份。</p><small>主记录加密，媒体与导出的文件不加密。</small>`+btn('先导出 JSON 备份',backup,'wide'))+'<p id="pwMsg" role="status"></p>',async o=>{
+if(busy)return
+let msg=$('#pwMsg')
+if(!remove&&(o.p!==o.again||o.p.trim().length<8)){msg.textContent='请确认两次输入一致，且至少 8 位。';return}
+if(!globalThis.crypto?.subtle){msg.textContent='当前环境不支持加密。';return}
+busy=true;msg.textContent='正在处理，请稍候…'
+let token=session
+try{
+await queue
+if(vault){try{await readVault(vault,o.old)}catch{msg.textContent='当前密码不正确。';return}}
+let plain=JSON.stringify(db),next=null,raw
+if(!remove){let salt=encode(rand(16));next={salt,k:await derive(o.p,salt)};raw=await seal(next,plain)}
+if(document.hidden||locked||token!==session||!dlg.open||!msg.isConnected||localStorage.getItem(vaultKey)!==vault)return
+if(remove){localStorage.setItem(key,plain);localStorage.removeItem(vaultKey);vault=null}else writeVault(raw)
+session=next;dlg.close();dlg.innerHTML='';render();toast(remove?'已关闭密码':'密码已保存')
+}catch{msg.textContent='无法保存，请检查本机空间或刷新后重试。'}finally{busy=false}
+},remove?'确认关闭':'保存密码')
+}
+function lockNow(){
+if(!vault)return
+locked=true;visible=false;session=null;alarm=0;actions=[];submit=null;pickWeight=null;dlg.close();dlg.innerHTML='';$('#toast').textContent='';db=null;showLock()
+}
+function showLock(){
+scrollTo(0,0);
+$('nav').style.display='none'
+$('main').innerHTML=`<section style="margin:14vh auto 0;max-width:390px;padding:26px"><span class="tile">${icon(11)}</span><h2>熊仔提醒 · 2027</h2><p>输入密码以解锁本机记录</p><form id="unlock">${passInput('password','应用密码')}<button class="wide primary">解锁</button><p id="unlockMsg" role="status"></p></form><small>密码只在本机验证，忘记后无法找回。</small></section>`
+$('#unlock').onsubmit=async e=>{
+e.preventDefault();if(busy)return
+let f=e.target,msg=$('#unlockMsg'),p=f.elements.password.value;busy=true;msg.textContent='正在解锁…'
+try{await queue;let raw=localStorage.getItem(vaultKey),res=await readVault(raw,p)
+if(!f.isConnected||localStorage.getItem(vaultKey)!==raw||document.hidden)return
+vault=raw;db=res.records;session=res.session;locked=false;hiddenAt=0;$('nav').style.display='';render();tick()
+}catch{msg.textContent='无法解锁，请检查密码。';f.elements.password.value=''}finally{busy=false}
+}
+}
+window.addEventListener('storage',e=>{if(e.key===vaultKey||e.key===null){let raw=localStorage.getItem(vaultKey);if(raw!==vault){if(!raw){if(vault)lockNow();location.reload();return}vault=raw;lockNow()}}})
+window.addEventListener('pagehide',()=>{if(vault&&!locked)lockNow()})
+window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=''}})
+function checkLock(){
+if(vault&&!locked&&hiddenAt&&now()-hiddenAt>=60000)lockNow()
+}
+
+paths.push('M5 10h14v11H5Z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3')
+function settings(){return accents()+security()+card(row(0,'外观',()=>{db.theme=({自动:'浅色',浅色:'深色',深色:'自动'})[db.theme];update()},db.theme)+row(4,'历史日历',showCalendar)+row(7,'演出班次',()=>modal('演出班次',field('shift','上班',db.shift,'time')+field('end','次日预计下班',db.end,'time'),o=>{if(o.shift&&o.end){Object.assign(db,o);if(active())Object.assign(active(),o);reschedule()}}),db.shift+' – '+db.end)+row(0,db.notify?'关闭提醒':'开启提醒',()=>db.notify?(db.notify=false,update()):enable(),'网页需保持运行，锁屏或关闭后可能暂停。')+btn('发送测试通知',enable,'wide'))+card(row(4,'导出 JSON 备份',backup,'含账本与身体记录，请妥善保存')+row(4,'单独导出媒体包',()=>pack().catch(()=>alert('附件过大，请保留原始文件')),'媒体与记录分开保存，均从下方恢复')+row(4,'恢复备份',()=>$('#restore').click(),'预览冲突后再替换')+'<input hidden id="restore" type="file" accept=".json" style="display:none"><small>记录保存在当前浏览器，清除网站数据前请备份。月目标支持本地附件，大视频建议保存链接。</small>')+'<h2>日常与创作模板</h2>'+card(db.templates.map(a=>row(a.ic,a.name,()=>template(a),a.paused?'已暂停':a.desc)).join('')+btn('＋ 新建提醒',()=>template(),'wide'))}
 
 const sizes=['胸围','腰围','臀围'],dayNum=s=>Date.parse(s+'T00:00:00Z')/86400000,shortDay=n=>new Date(n*86400000).toISOString().slice(5,10).replace('-','/'),signed=n=>(n>0?'+':'')+Number(n.toFixed(2))
 let span=30,focusDay=''
@@ -207,10 +295,11 @@ paths.push('M2 12h5l3-8 4 16 3-8h5')
 const names=['今天','创作','收入','身体','设置']
 function go(i){dlg.close();visible=false;page=i;render();scrollTo(0,0)}
 function render(){
+if(locked){showLock();return}
 if(!dlg.open)actions=[]
 document.body.classList.toggle('dark',db.theme=='深色'||db.theme=='自动'&&matchMedia('(prefers-color-scheme: dark)').matches)
-let dt=new Date((page===3?date():day())+'T12:00')
-$('main').innerHTML=`<header><div><small>${dt.getMonth()+1} 月 ${dt.getDate()} 日　星期${week[dt.getDay()]}　·　熊仔提醒</small><h1>${names[page]}</h1></div>${btn(icon(4),showCalendar)}</header>`+[today,creative,income,bodyView,settings][page]()
+paint();let dt=new Date((page===3?date():day())+'T12:00')
+$('main').innerHTML=`<header><div><small>${dt.getMonth()+1} 月 ${dt.getDate()} 日　星期${week[dt.getDay()]}　·　熊仔提醒</small><h1>${names[page]}</h1></div><div class="wrap">${vault?btn(icon(11)+'<small>锁定</small>',lockNow,'plain'):''}${btn(icon(4),showCalendar)}</div></header>`+[today,creative,income,bodyView,settings][page]()
 $('nav').innerHTML=names.map((s,i)=>btn(icon([0,1,2,10,3][i])+s,()=>go(i),i==page?'on':'')).join('')
 if($('#trend'))$('#trend').onclick=pickWeight
 if($('#restore'))$('#restore').onchange=e=>restore(e.target.files[0])
@@ -218,6 +307,7 @@ if($('[name=mon]'))$('[name=mon]').onchange=e=>{if(e.target.value){month=e.targe
 }
 let last=''
 function tick(){
+checkLock();if(locked||busy)return
 tickTimer()
 let d=active();if(!d)return
 let due=d.tasks.filter(a=>!a.state&&!a.free&&!a.sent&&(a.until||a.at)<=now())
@@ -225,5 +315,5 @@ if(due.length){due.forEach(a=>a.sent=true);save();if(!quiet(d)){let fresh=due.fi
 let k=hm(now());if(k!=last&&!dlg.open&&!page){render();last=k}
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&page==2){visible=false;dlg.close();render()}else if(!document.hidden)tick()})
-render();setInterval(tick,1000)
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&vault){hiddenAt=now();document.body.classList.add('shield')}else if(!document.hidden){checkLock();hiddenAt=0;document.body.classList.remove('shield')}if(locked)return;if(document.hidden&&page==2){visible=false;dlg.close();render()}else if(!document.hidden)tick()})
+if(locked)db=null;render();setInterval(tick,1000)
